@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot the Fake</title>
+<style>
+  :root {
+    --bg: #f3f5f7; --card: #ffffff; --ink: #14202b; --muted: #5a6b7a;
+    --line: #cfd8e0; --real: #1b7f5c; --fake: #b3302f; --accent: #1f4e8c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10171e; --card: #19232d; --ink: #e8eef3; --muted: #97a8b7;
+      --line: #2c3b49; --real: #4cc59a; --fake: #ff7b76; --accent: #7fb0f0;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.55 Georgia, "Times New Roman", serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+  p { margin: 0 0 16px; }
+  .muted { color: var(--muted); }
+  .panel { background: var(--card); border: 1px solid var(--line);
+           border-radius: 10px; padding: 24px; margin-top: 20px; }
+  .item { min-height: 160px; display: flex; align-items: center; justify-content: center;
+          text-align: center; border: 2px dashed var(--line); border-radius: 8px;
+          padding: 16px; margin-bottom: 16px; }
+  .item img { max-width: 100%; max-height: 320px; border-radius: 6px; }
+  .row { display: flex; gap: 12px; }
+  button { font: inherit; cursor: pointer; border-radius: 8px; padding: 12px 18px;
+           border: 2px solid var(--accent); background: var(--accent); color: #fff; }
+  button.choice { flex: 1; background: var(--card); color: var(--ink); border-color: var(--line); }
+  button.choice:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .feedback { margin-top: 16px; padding: 12px 14px; border-left: 5px solid; border-radius: 4px;
+              background: var(--bg); }
+  .feedback.right { border-color: var(--real); }
+  .feedback.wrong { border-color: var(--fake); }
+  .status { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; }
+  td, th { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Spot the Fake</h1>
+  <p class="muted">Can you tell real media from AI-generated media? No names or personal data are collected.</p>
+  <p class="muted" style="font-size:0.85rem">Images: MFID In-House Subset (CC BY 4.0), zenodo.org/records/18504541.</p>
+  <!-- Screen 1: start -->
+  <section id="screen-start" class="panel">
+    <p><strong>How it works:</strong> You'll play two short rounds. In between, a quick lesson shows common warning signs. Then we compare your scores.</p>
+    <button id="btn-start">Start round 1</button>
+  </section>
+
+  <!-- Screen 2: quiz (used for both rounds) -->
+  <section id="screen-quiz" class="panel hidden">
+    <div class="status"><span id="round-label"></span><span id="progress"></span></div>
+    <div id="item" class="item"></div>
+    <div class="row">
+      <button class="choice" id="btn-real">Real</button>
+      <button class="choice" id="btn-ai">AI-generated</button>
+    </div>
+    <div id="feedback" class="feedback hidden" role="status"></div>
+    <p><button id="btn-next" class="hidden" style="margin-top:16px">Next</button></p>
+  </section>
+
+  <!-- Screen 3: training lesson between rounds -->
+  <section id="screen-lesson" class="panel hidden">
+    <h2 style="margin-top:0">Quick lesson: warning signs</h2>
+    <ul id="lesson-list"></ul>
+    <p class="muted">Remember: even experts miss good fakes.It's important to be aware and train your eye ;)..</p>
+    <button id="btn-round2">Start round 2</button>
+  </section>
+
+  <!-- Screen 4: results -->
+  <section id="screen-results" class="panel hidden">
+    <h2 style="margin-top:0">Your results</h2>
+    <table>
+      <tr><th>Round</th><th>Score</th></tr>
+      <tr><td>Round 1 (before lesson)</td><td id="score1"></td></tr>
+      <tr><td>Round 2 (after lesson)</td><td id="score2"></td></tr>
+      <tr><td>Best detector (example)</td><td id="detector"></td></tr>
+    </table>
+    <p id="takeaway"></p>
+    <button id="btn-again">Play again</button>
+  </section>
+</main>
+
+<script>
+// 1 The data: true if AI generated, false if real
+// may or may not add a hint for each item, but the hint is not shown until after the user answers.
+let ROUND_1 = [
+  { type: "image", src: "images/img14.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img15.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img01.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img16.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img02.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img03.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img04.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img17.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img18.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img05.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img19.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img20.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img06.jpg", isAI: false, hint: "TODO" }
+];
+let ROUND_2 = [
+  { type: "image", src: "images/img08.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img21.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img07.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img09.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img22.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img23.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img10.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img24.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img11.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img12.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img25.jpg", isAI: true,  hint: "TODO" },
+  { type: "image", src: "images/img13.jpg", isAI: false, hint: "TODO" },
+  { type: "image", src: "images/img26.jpg", isAI: true,  hint: "TODO" }
+];
+const ALL_ITEMS = ROUND_1.concat(ROUND_2);
+const LESSON = [
+  "Check details: hands, teeth, ears, glasses, and jewelry.",
+  "Read any text in the background. AI often produces garbled letters.",
+  "Look for lighting and shadows that don't agree with each other.",
+  "Don't trust one clue. Verify the source before you believe or share."
+];
+// Detector accuracy you will fill in after testing real detectors (0 to 100).
+const DETECTOR_ACCURACY = null;
+
+// ===== 2. THE STATE (variables the game remembers) =====
+let round = 1;          // which round we are in (1 or 2)
+let index = 0;          // which item we are on
+let score = 0;          // correct answers this round
+let scores = [0, 0];    // final score for round 1 and round 2
+let answered = false;   // stops double-clicking
+
+// ===== 3. HELPER: grab page elements by id =====
+const $ = (id) => document.getElementById(id);
+const screens = ["screen-start", "screen-quiz", "screen-lesson", "screen-results"];
+
+function show(name) {
+  // hide every screen, then reveal just one
+  screens.forEach((s) => $(s).classList.toggle("hidden", s !== name));
+}
+// Mixes up a list into a random order (Fisher-Yates shuffle)
+function shuffle(list) {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const temp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = temp;
+  }
+  return copy;
+}
+
+// Builds two new random rounds: 7 AI + 6 real, then 6 AI + 7 real
+function buildRounds() {
+  const fakes = shuffle(ALL_ITEMS.filter((x) => x.isAI));
+  const reals = shuffle(ALL_ITEMS.filter((x) => !x.isAI));
+  ROUND_1 = shuffle(fakes.slice(0, 7).concat(reals.slice(0, 6)));
+  ROUND_2 = shuffle(fakes.slice(7).concat(reals.slice(6)));
+}
+// ===== 4. GAME FUNCTIONS =====
+function currentItems() {
+  return round === 1 ? ROUND_1 : ROUND_2;
+}
+
+function startRound(r) {
+  round = r;
+  index = 0;
+  score = 0;
+  show("screen-quiz");
+  showItem();
+}
+
+function showItem() {
+  const item = currentItems()[index];
+  answered = false;
+  $("round-label").textContent = "Round " + round;
+  $("progress").textContent = "Item " + (index + 1) + " of " + currentItems().length;
+  // show an image if the item has one, otherwise show the text
+  if (item.type === "image") {
+    $("item").innerHTML = '<img alt="Item to judge" src="' + item.src + '">';
+  } else {
+    $("item").textContent = item.shown;
+  }
+  $("feedback").classList.add("hidden");
+  $("btn-next").classList.add("hidden");
+}
+
+function answer(guessAI) {
+  if (answered) return;           // ignore extra clicks
+  answered = true;
+  const item = currentItems()[index];
+  const correct = (guessAI === item.isAI);
+  if (correct) score++;
+  const fb = $("feedback");
+  fb.className = "feedback " + (correct ? "right" : "wrong");
+   const answerWord = item.isAI ? "AI-generated" : "real";
+  if (correct) {
+    fb.textContent = "Correct. This was " + answerWord + ". Good eye!";
+  } else {
+    fb.textContent = "Not quite. This was " + answerWord + ". Pay closer attention to the small intricate details and the background.";
+  }
+  $("btn-next").classList.remove("hidden");
+}
+
+function next() {
+  index++;
+  if (index < currentItems().length) {
+    showItem();
+    return;
+  }
+  // round finished
+  scores[round - 1] = score;
+  if (round === 1) {
+    $("lesson-list").innerHTML = LESSON.map((t) => "<li>" + t + "</li>").join("");
+    show("screen-lesson");
+  } else {
+    showResults();
+  }
+}
+
+function showResults() {
+  const n1 = ROUND_1.length, n2 = ROUND_2.length;
+  $("score1").textContent = scores[0] + " / " + n1;
+  $("score2").textContent = scores[1] + " / " + n2;
+  $("detector").textContent = DETECTOR_ACCURACY === null ? "Not tested yet" : DETECTOR_ACCURACY + "%";
+  const diff = scores[1] / n2 - scores[0] / n1;
+  $("takeaway").textContent = diff > 0 ? "You improved after the lesson."
+    : diff === 0 ? "Same score both rounds. Good fakes are hard to spot."
+    : "Your score dropped. That happens, and it shows how tricky fakes can be.";
+  show("screen-results");
+}
+
+// ===== 5. CONNECT BUTTONS TO FUNCTIONS =====
+$("btn-start").onclick = () => { buildRounds(); startRound(1); };
+$("btn-real").onclick = () => answer(false);
+$("btn-ai").onclick = () => answer(true);
+$("btn-next").onclick = next;
+$("btn-round2").onclick = () => startRound(2);
+$("btn-again").onclick = () => show("screen-start");
+</script>
+</body>
+</html>
